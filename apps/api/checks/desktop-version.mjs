@@ -16,7 +16,11 @@ function load(relativePath) {
   compiledModule.paths = createRequire(filename).resolve.paths('@nestjs/common')
   compiledModule.require = id => id === '../../database/prisma.service'
     ? { PrismaService: class {} }
-    : createRequire(filename)(id)
+    : id === './desktop-publish.service'
+      ? { DesktopPublishGuard: class {}, DesktopPublishService: class {} }
+      : id === './publish-desktop-release.dto'
+        ? { PublishDesktopReleaseDto: class {} }
+        : createRequire(filename)(id)
   compiledModule._compile(compiled, filename)
   return compiledModule.exports
 }

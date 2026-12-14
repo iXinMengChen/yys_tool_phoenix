@@ -13,6 +13,7 @@ macro_rules! log_api {
 mod assets;
 mod cbg;
 mod platform;
+mod portable_update;
 mod release;
 mod static_data;
 
@@ -94,6 +95,8 @@ pub fn run() {
             release::get_app_version,
             release::get_desktop_release,
             release::open_desktop_download,
+            portable_update::can_update_portable,
+            portable_update::install_portable_update,
             platform::get_compute_capacity,
             cbg::windows::toggle_cbg_window,
             platform::hide_main_window,

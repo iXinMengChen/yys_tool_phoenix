@@ -23,6 +23,7 @@
     "package:desktop:installer": "monoenv && pnpm --filter @phoenix/haolai-desktop package:installer",
     "package:desktop:portable": "monoenv && pnpm --filter @phoenix/haolai-desktop package:portable",
     "version:desktop": "node scripts/set-desktop-version.mjs",
+    "publish:desktop": "node scripts/publish-desktop.mjs",
     "lint": "eslint apps packages",
     "typecheck": "turbo run typecheck",
     "typecheck:web": "pnpm --filter @phoenix/web typecheck",

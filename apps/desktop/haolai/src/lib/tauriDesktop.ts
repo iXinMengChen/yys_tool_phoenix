@@ -58,6 +58,8 @@ export function installTauriDesktopBridge(): void {
       getAppVersion: () => unsupportedInBrowser("读取桌面版本"),
       getDesktopRelease: () => unsupportedInBrowser("检查桌面版本"),
       openDesktopDownload: () => unsupportedInBrowser("打开桌面下载页面"),
+      canUpdatePortable: async () => false,
+      installPortableUpdate: () => unsupportedInBrowser("更新绿色版"),
       hideMainWindow: () => unsupportedInBrowser("隐藏主程序窗口"),
       scheduleBackgroundSearch: () => unsupportedInBrowser("安排后台搜索时间"),
       setBackgroundSearchRunning: () =>
@@ -90,6 +92,8 @@ export function installTauriDesktopBridge(): void {
     getAppVersion: () => invoke<string>("get_app_version"),
     getDesktopRelease: (endpoint) => invoke<unknown>("get_desktop_release", { endpoint }),
     openDesktopDownload: (url) => invoke<void>("open_desktop_download", { url }),
+    canUpdatePortable: () => invoke<boolean>("can_update_portable"),
+    installPortableUpdate: (version, url) => invoke<void>("install_portable_update", { version, url }),
     hideMainWindow: () => invoke<void>("hide_main_window"),
     scheduleBackgroundSearch: (intervalMinutes, taskId) =>
       invoke<void>("schedule_background_search", { intervalMinutes, taskId }),

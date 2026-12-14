@@ -44,6 +44,11 @@ export function validateDownloadUrl(value: string): string {
   return url.href
 }
 
+export function isPortableRelease(release: { version: string; downloadUrl: string }): boolean {
+  const url = new URL(release.downloadUrl)
+  return !url.search && !url.hash && url.pathname === `/desktop-downloads/phoenix-${release.version}-portable.zip`
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

@@ -54,6 +54,7 @@ export default function Shell() {
   useEffect(() => {
     if (!releaseEndpoint || !window.desktop || !('__TAURI_INTERNALS__' in window)) return
     let active = true
+    const desktop = window.desktop
     const check = async () => {
       try {
         if (!updateRemindersEnabled()) return
@@ -123,10 +124,11 @@ export default function Shell() {
         {availableUpdate && !updateDismissed && <div className="mx-6 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm" role="status">
           <Download size={17} className="shrink-0 text-primary" aria-hidden="true" />
           <p className="min-w-0 flex-1">发现新版本 <strong>v{availableUpdate.version}</strong>{availableUpdate.notes ? `：${availableUpdate.notes}` : ''}</p>
-          <button className="quiet-button" disabled={openingUpdate} onClick={() => void openUpdate()}>{openingUpdate ? '正在打开…' : '前往下载'}</button>
-          <button className="quiet-button" aria-label="关闭更新提醒" onClick={() => setUpdateDismissed(true)}><X size={16} /></button>
-          <p className="w-full text-xs text-muted-foreground">在浏览器中手动下载安装包，安装前请退出当前应用。</p>
-          {updateDownloadError && <p role="alert" className="w-full text-xs text-destructive">无法打开下载页面：{updateDownloadError}。请重试或前往设置检查更新。</p>}
+          <button className="quiet-button" disabled={openingUpdate} onClick={() => void openUpdate()}>
+            {openingUpdate ? '正在打开…' : '前往下载'}
+          </button>
+          <button className="quiet-button" aria-label="关闭更新提醒" disabled={openingUpdate} onClick={() => setUpdateDismissed(true)}><X size={16} /></button>
+          {updateDownloadError && <p role="alert" className="w-full text-xs text-destructive">无法打开下载页面：{updateDownloadError}。请重试或前往设置手动下载。</p>}
         </div>}
         <PageTransition>
           {(pathname !== '/' || dataset) && <div className="account-context-strip">

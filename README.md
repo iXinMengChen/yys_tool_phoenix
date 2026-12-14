@@ -72,13 +72,13 @@ Next.js 与 NestJS 启动时会用同一份 Zod schema 校验项目声明的全�
 
 修改 `.monoenv.yaml` 后，运行根目录的启动或构建脚本会重新生成 `.env`；生成文件已加入忽略规则。
 
-## 桌面版本发布与升级引导
+## 桌面绿色版发布
 
-在仓库根目录运行 `pnpm version:desktop 1.0.0-beta.10` 设置桌面版本（将参数替换为目标 SemVer）。命令同步桌面的 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 和 `src-tauri/Cargo.lock`，仅修改本地版本元数据，不构建、打包或更改 API 的发布配置。
+1. `pnpm version:desktop <版本>` 同步桌面版本号。打包进程设置 `PHOENIX_PORTABLE_UPDATE_PUBLIC_KEY` 为 Ed25519 公钥的 32 字节原始值（64 个十六进制字符），再执行 `pnpm package:desktop:portable`。绿色版 ZIP 位于 `apps/desktop/haolai/release/tauri/portable/`。
+2. 发布进程设置 `PHOENIX_DESKTOP_PUBLISH_URL`（完整 HTTPS 发布端点，例如 `https://mxtsl8.cn/phoenix-api/desktop/releases`）、`DESKTOP_PUBLISH_TOKEN` 以及 `PHOENIX_PORTABLE_UPDATE_PRIVATE_KEY_PATH`（与公钥配对的 Ed25519 PEM 私钥路径），然后执行 `pnpm publish:desktop -- <版本> "<ZIP 路径>" "<更新说明>"`。发布说明可省略。私钥和令牌不要提交或打进客户端。
+3. 服务端设置 `DESKTOP_PUBLISH_TOKEN`、`DESKTOP_RELEASE_DIRECTORY` 和 `DESKTOP_RELEASE_ORIGIN`，将 `/desktop-downloads/` 映射到发布目录，同时允许下载 ZIP 和相邻的 `.zip.sig`；发布代理须允许至少 16 MiB 文件及 multipart 开销。同版本不可覆盖。现有 `GET /api/desktop/version` 响应保持不变；实际 API 前缀以部署配置为准。详见[接口文档](<apps/api/API.md>)。
 
-`GET /api/desktop/version` 从 PostgreSQL 的 `DesktopRelease` 表实时读取 `publishedAt` 最新的一条记录，沿用 API 的 `{ code, message, data }` 响应格式。无记录时 `data` 为 `{ configured: false }`；有记录时返回原有契约 `{ configured: true, version, downloadUrl, notes }`，其中 `downloadUrl` 是引导用户前往小飞机网盘的真实 HTTPS 分享链接。接口不读取账号或登录会话，不提供公开写入接口，也不缓存结果；数据库修改会立即生效，无需重启 API。
-
-发布版本由数据库维护而非环境变量。`DesktopRelease` 字段为：`version`（主键）、`downloadUrl`（真实 HTTPS 网盘分享 URL）、`notes`（默认空字符串）、`publishedAt`（发布时间）。请先应用 Prisma 迁移，再由受控数据库运维流程录入版本、真实分享链接、说明和发布时间；当前暂无正式发布日志，`notes` 留空。本次迁移已录入 `1.0.0-beta.10`，下载入口为 [小飞机网盘](https://share.feijipan.com/s/4b7LXxbh)。桌面默认请求 `https://mxtsl8.cn/phoenix-api/desktop/version`，也可在 monoenv 的 `apps.desktop` 下用 `VITE_DESKTOP_VERSION_URL` 覆盖；桌面本地版本从 Tauri 读取，发现更高版本后引导用户手动打开网盘链接，不执行自动下载或静默升级。详见[接口文档](<apps/api/API.md>)和[桌面文档](<apps/desktop/haolai/README.md>)。
+老绿色版需手动换到首个内置公钥的版本一次。之后启动提醒或「设置 → 关于」可对新签名 ZIP 执行「更新并重启」，也可手动下载。NSIS 安装版仍只支持原有手动路径。本发布接口按版本只记录一个下载地址；同一个版本不能同时登记 ZIP 与 NSIS。
 
 ## PostgreSQL 与 Prisma
 

@@ -9,6 +9,10 @@ apps:
     # 填写含 sid 的完整登录 Cookie；login_auto 刷新后的 SID 仅在进程内存更新。
     # 生成 .env 后请用双引号包住完整 Cookie，避免 # 等字符被 dotenv 截断。
     CBG_LOGIN_COOKIE: ''
+    # 服务器发布接口：至少 32 字符；留空则关闭上传接口。
+    DESKTOP_PUBLISH_TOKEN: ''
+    DESKTOP_RELEASE_DIRECTORY: ./data/desktop-releases
+    DESKTOP_RELEASE_ORIGIN: https://downloads.example.com
   web:
     API_PROXY_URL: http://127.0.0.1:43127
     NEXT_PUBLIC_API_BASE_URL: /api

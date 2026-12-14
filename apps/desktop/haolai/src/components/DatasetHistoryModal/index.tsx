@@ -5,7 +5,10 @@ import type { DatasetHistoryModalProps } from "@/types/layout";
 
 function formatSavedAt(value: number) {
   if (!value) return "较早保存";
-  return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(value);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).format(value);
 }
 
 export function DatasetHistoryModal({ open, history, onOpenChange, onRestore, onDelete }: DatasetHistoryModalProps) {

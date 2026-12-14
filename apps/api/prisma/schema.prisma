@@ -12,7 +12,7 @@ model DesktopRelease {
   version     String   @id
   notes       String   @default("") @db.Text
   downloadUrl String
-  publishedAt DateTime @default(now())
+  publishedAt DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)"))
 }
 
 model AccountSnapshot {
@@ -22,7 +22,7 @@ model AccountSnapshot {
   accountPayload Json
   relicVersion   String
   relicPayload   Json
-  cachedAt       DateTime @default(now())
+  cachedAt       DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)"))
   expiresAt      DateTime
 
   @@id([channel, serverId, orderSn])
@@ -37,7 +37,7 @@ model ProductSummary {
   orderSn    String
   summary    String   @db.Text
   source     String   @default("client_upload")
-  uploadedAt DateTime @default(now())
+  uploadedAt DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)"))
   expiresAt  DateTime
 
   @@unique([channel, serverId, orderSn])
@@ -61,7 +61,7 @@ model HeroCatalog {
   isCollaboration           Boolean  @map("is_collaboration")
   additionalAttributes      String?  @map("additional_attributes") @db.VarChar(255)
   additionalAttributesValue Int      @map("additional_attributes_value")
-  updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedAt                 DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)")) @map("updated_at")
 
   @@index([level])
   @@map("heroes")
@@ -74,7 +74,7 @@ model RelicSuitCatalog {
   twoPieceAttribute String   @map("two_piece_attribute") @db.VarChar(128)
   twoPieceEffect    String   @map("two_piece_effect")
   isOma             Boolean  @map("is_oma")
-  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedAt         DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)")) @map("updated_at")
 
   @@index([isOma])
   @@map("relic_suits")
@@ -86,8 +86,8 @@ model CbgGameAutoConfig {
   sourceUrl  String   @map("source_url")
   sourceHash String   @map("source_hash") @db.Char(64)
   payload    Json
-  syncedAt   DateTime @default(now()) @map("synced_at")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  syncedAt   DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)")) @map("synced_at")
+  updatedAt  DateTime @default(dbgenerated("timezone('Asia/Shanghai'::text, CURRENT_TIMESTAMP)")) @map("updated_at")
 
   @@map("cbg_game_auto_config")
 }

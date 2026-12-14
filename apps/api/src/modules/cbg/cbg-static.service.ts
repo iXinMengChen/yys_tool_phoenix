@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { BadGatewayException, HttpException, HttpStatus, Injectable, Logger, OnModuleInit } from '@nestjs/common'
 import type { CbgServerGroup, CbgStaticData, HeroPanel } from '@phoenix/types'
+import { fromDatabaseTime, toDatabaseTime } from '../../database/database-time'
 import { PrismaService } from '../../database/prisma.service'
 import type { HeroCatalog } from '../../generated/prisma/client'
 import { databaseHeroPanel } from './cbg-catalog-sync'
@@ -151,7 +152,7 @@ export class CbgStaticService implements OnModuleInit {
         try { config = parseGameConfigPayload(stored.payload) }
         catch { this.logger.warn('数据库官方静态资料校验失败，使用内置目录回退') }
       }
-      this.current = this.snapshot(rows, config, config || rows.length ? 'database' : 'bundled', config && stored ? stored.syncedAt.toISOString() : null)
+      this.current = this.snapshot(rows, config, config || rows.length ? 'database' : 'bundled', config && stored ? fromDatabaseTime(stored.syncedAt).toISOString() : null)
       this.gameConfig = config
     } catch (error) {
       this.logger.warn(`数据库静态资料暂时不可用，使用内置资料回退 [${databaseError(error)}]`)
@@ -168,7 +169,7 @@ export class CbgStaticService implements OnModuleInit {
     const syncedAt = new Date()
     const record = {
       gameId: 'yys', sourceUrl: gameConfigUrl,
-      sourceHash: createHash('sha256').update(game).digest('hex'), payload: config, syncedAt,
+      sourceHash: createHash('sha256').update(game).digest('hex'), payload: config, syncedAt: toDatabaseTime(syncedAt),
     }
     let next: CbgStaticData
     let stage = '开始事务'

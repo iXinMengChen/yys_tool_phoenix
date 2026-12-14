@@ -11,6 +11,8 @@ declare global {
       getAppVersion(): Promise<string>;
       getDesktopRelease(endpoint: string): Promise<unknown>;
       openDesktopDownload(url: string): Promise<void>;
+      canUpdatePortable(): Promise<boolean>;
+      installPortableUpdate(version: string, url: string): Promise<void>;
       hideMainWindow(): Promise<void>;
       scheduleBackgroundSearch(
         intervalMinutes: number,

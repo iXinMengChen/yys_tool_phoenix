@@ -25,6 +25,9 @@ const envSchema = z.object({
   API_PORT: port,
   DATABASE_URL: databaseUrlSchema,
   CBG_LOGIN_COOKIE: z.string().trim().max(16384).regex(/^[^\r\n]*$/, 'Cookie 格式无效').default(''),
+  DESKTOP_PUBLISH_TOKEN: z.string().trim().min(32).max(256).default(''),
+  DESKTOP_RELEASE_DIRECTORY: z.string().trim().min(1).default('./data/desktop-releases'),
+  DESKTOP_RELEASE_ORIGIN: z.url().transform((value) => value.replace(/\/$/, '')).default('https://example.invalid'),
   PORT: port,
   API_PROXY_URL: z.url(),
   NEXT_PUBLIC_API_BASE_URL: z.string(),
@@ -35,6 +38,9 @@ const apiEnvFields = envSchema.pick({
   API_BASE_URL: true,
   DATABASE_URL: true,
   CBG_LOGIN_COOKIE: true,
+  DESKTOP_PUBLISH_TOKEN: true,
+  DESKTOP_RELEASE_DIRECTORY: true,
+  DESKTOP_RELEASE_ORIGIN: true,
 })
 const webEnvFields = envSchema.pick({
   PORT: true,
@@ -43,11 +49,14 @@ const webEnvFields = envSchema.pick({
 })
 
 export const apiEnvSchema = apiEnvFields.transform(
-  ({ API_PORT, API_BASE_URL, DATABASE_URL, CBG_LOGIN_COOKIE }) => ({
+  ({ API_PORT, API_BASE_URL, DATABASE_URL, CBG_LOGIN_COOKIE, DESKTOP_PUBLISH_TOKEN, DESKTOP_RELEASE_DIRECTORY, DESKTOP_RELEASE_ORIGIN }) => ({
     apiPort: API_PORT,
     baseUrl: API_BASE_URL,
     databaseUrl: DATABASE_URL,
     cbgLoginCookie: CBG_LOGIN_COOKIE,
+    desktopPublish: DESKTOP_PUBLISH_TOKEN
+      ? { token: DESKTOP_PUBLISH_TOKEN, directory: DESKTOP_RELEASE_DIRECTORY, origin: DESKTOP_RELEASE_ORIGIN }
+      : null,
   }),
 )
 

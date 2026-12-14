@@ -60,7 +60,8 @@ export function AboutSection() {
     setOpening(true);
     setOpenError("");
     try {
-      await window.desktop.openDesktopDownload(releaseState.release.downloadUrl);
+      const { downloadUrl } = releaseState.release;
+      await window.desktop.openDesktopDownload(downloadUrl);
     } catch (error) {
       if (mounted.current) setOpenError(errorText(error));
     } finally {
@@ -140,12 +141,9 @@ export function AboutSection() {
             <h3 className="text-base font-semibold">软件更新</h3>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{releaseSummary}</p>
             {releaseState.status === "ready" && releaseState.release.configured && (
-              <>
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{releaseState.release.notes || "本版本未提供更新说明。"}</p>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">点击后将打开下载页面，请手动下载并安装。</p>
-              </>
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{releaseState.release.notes || "本版本未提供更新说明。"}</p>
             )}
-            {openError && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">打开下载页面失败：{openError}</p>}
+            {openError && <p role="alert" className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">操作失败：{openError}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -165,7 +163,7 @@ export function AboutSection() {
                 onClick={() => void openDownload()}
               >
                 {opening ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-                {opening ? "正在打开…" : "打开下载页面（手动安装）"}
+                {opening ? '正在打开…' : '手动下载'}
               </button>
             )}
           </div>

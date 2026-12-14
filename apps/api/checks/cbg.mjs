@@ -24,6 +24,7 @@ function load(name) {
     if (id === '../../database/prisma.service') return { PrismaService: class {} }
     if (id === '@phoenix/utils') assert.fail('商品服务不应依赖共享转换器')
     if (id.endsWith('.json')) return createRequire(filename)(id)
+    if (id === '../../database/database-time') return load(id)
     if (id.startsWith('./')) return load(id.slice(2))
     return require(id)
   }
@@ -242,6 +243,11 @@ function productCache() {
   const key = identity => JSON.stringify([identity.channel, identity.serverId, identity.orderSn])
   return {
     rows, writes,
+    usage: { payload: 0n, total: 0n },
+    async $transaction(action) { return action(this) },
+    async $queryRaw([sql]) {
+      return sql.includes('pg_try_advisory_xact_lock') ? [{ acquired: true }] : [this.usage]
+    },
     accountSnapshot: {
       async findUnique({ where }) { return rows.get(key(where.channel_serverId_orderSn)) ?? null },
       async upsert({ where, create, update }) {
@@ -325,7 +331,8 @@ test('all channels normalize equip_data and inline descriptions without sending 
   }
 })
 
-test('product database cache survives service recreation, isolates identities and refreshes expired or legacy rows', async () => {
+test('product database cache survives service recreation, isolates identities and refreshes expired or legacy rows', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 10, 18, 18) })
   const { CbgService } = load('cbg.service')
   const database = productCache()
   const query = Object.assign(new ProductQueryDto(), { serverid: '1', ordersn: 'cached-1' })
@@ -351,7 +358,8 @@ test('product database cache survives service recreation, isolates identities an
   assert.deepEqual(first.equip.equip_desc.collections.heroSkinPairs, [{ skinId: 1001, heroId: 200 }])
   for (const change of [{ serverid: '2' }, { ordersn: 'cached-2' }, { channel: 'huawei' }]) await service.product({ ...query, ...change })
   assert.equal(calls, 4, 'channel, server and order each have separate cache keys')
-  database.writes[0].expiresAt = new Date(0)
+  assert.equal(database.writes[0].cachedAt.toISOString(), '2026-11-19T02:00:00.000Z')
+  database.writes[0].expiresAt = new Date('2026-11-19T02:00:00.000Z')
   assert.equal((await service.product(query)).equip.price, 5)
   database.writes.at(-1).relicVersion = 'legacy-converted-snapshot'
   assert.equal((await service.product(query)).equip.price, 6)
@@ -446,11 +454,58 @@ test('product cache does not persist upstream errors and permits retry after fai
   assert.equal(database.writes.length, 1)
 })
 
+test('product cache evicts the oldest prefix before saving and skips writes on lock contention', async t => {
+  const { CbgService } = load('cbg.service')
+  const database = productCache()
+  const service = new CbgService({
+    assertAvailable() {},
+    async request() { return { json: { equip: { equip_desc: { inventory: {} } } } } },
+  }, { async cookieForProduct() {} }, {}, database)
+  t.mock.method(service.logger, 'warn', () => {})
+  const query = Object.assign(new ProductQueryDto(), { serverid: '1', ordersn: 'capacity-1' })
+  const budget = 5n * 1024n ** 3n
+  const evictions = []
+  database.$executeRaw = async (sql, ...args) => {
+    evictions.push({ sql: sql.join('?'), args, writes: database.writes.length })
+    return 1
+  }
+  database.usage.payload = budget - 1n
+  const result = await service.product(query)
+  assert.deepEqual(result.equip.equip_desc, { inventory: {} })
+  assert.equal(database.writes.length, 1)
+  assert.equal(evictions[0].writes, 0)
+  assert.match(evictions[0].sql, /ORDER BY "cachedAt", "channel", "serverId", "orderSn"/)
+  assert.match(evictions[0].sql, /ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING/)
+  assert.deepEqual(evictions[0].args, [
+    'cbg-product-v1', query.channel, query.serverid, query.ordersn, 'cbg-product-v1',
+    BigInt(Buffer.byteLength(JSON.stringify(result))) - 1n,
+  ])
+  assert.deepEqual(await service.product(query), result)
+  assert.equal(evictions.length, 1)
+  database.usage.payload = 0n
+  database.usage.total = budget - 1n
+  await service.product({ ...query, ordersn: 'capacity-2' })
+  assert.equal(evictions[1].args.at(-1), 1n)
+  assert.equal(database.writes.length, 2)
+  database.$executeRaw = async () => 0
+  const next = { ...query, ordersn: 'capacity-3' }
+  const uncached = await service.product(next)
+  assert.equal(database.writes.length, 2)
+  database.usage.total = 0n
+  const lock = t.mock.method(database, '$queryRaw', async () => [{ acquired: false }])
+  assert.deepEqual(await service.product(next), uncached)
+  assert.equal(database.writes.length, 2)
+  lock.mock.restore()
+  assert.deepEqual(await service.product(next), uncached)
+  assert.equal(database.writes.length, 3)
+})
+
 test('product cache database failures preserve successful queries without leaking errors', async (t) => {
   const { CbgService } = load('cbg.service')
-  for (const operation of ['findUnique', 'upsert']) {
+  for (const operation of ['findUnique', '$queryRaw', 'upsert']) {
     const database = productCache()
-    database.accountSnapshot[operation] = async () => { throw new Error('private-connection-test-only') }
+    const target = operation === '$queryRaw' ? database : database.accountSnapshot
+    target[operation] = async () => { throw new Error('private-connection-test-only') }
     const service = new CbgService({
       assertAvailable() {},
       async request() { return { json: { equip: { equip_desc: { inventory: {} } } } } } },
@@ -673,7 +728,7 @@ test('static default reads database panels and official metadata, preserving dec
   const { CbgStaticService } = load('cbg-static.service')
   const { parseGameConfigScript } = load('cbg-static-payload')
   const config = parseGameConfigScript('var CBG_GAME_CONFIG={"hero_list":[[200,"官方名称",3,"official"],[611,"未知面板",4,"unknown"]],"yuhun_list":[[1,"数据库套装","new","攻击加成15%",""]],"two_suit_yuhun":{},"skin_list":{"410101":"森罗万象"},"collection_skin_data":{"412195":"典藏"},"head_skin_list":{"101":{"name":"头像框"}}};')
-  const db = staticDatabase([databasePanel], { payload: config, syncedAt: new Date('2026-11-11T00:00:00Z') })
+  const db = staticDatabase([databasePanel], { payload: config, syncedAt: new Date('2026-11-11T08:00:00Z') })
   const service = new CbgStaticService(db)
   const data = await service.get()
   assert.equal(service.imageSource('frames', '101'), 'https://cbg-yys.res.netease.com/game_res/headskin/101.png')
@@ -714,10 +769,10 @@ test('premium images from saved hero/skin IDs work after restart without a produ
     hero_list: [[219, '酒吞童子', 4, 'jiutuntongzi']], yuhun_list: [[1, '套装', '', '', '']], two_suit_yuhun: {},
     collection_skin_data: { '412195': '响魂醉曲' },
   })
-  const db = staticDatabase([], { payload: config, syncedAt: new Date('2026-11-11T00:00:00Z') })
+  const db = staticDatabase([], { payload: config, syncedAt: new Date('2026-11-11T02:00:00Z') })
   for (let restart = 0; restart < 2; restart++) {
     const service = new CbgStaticService(db)
-    await service.get()
+    assert.equal((await service.get()).refreshedAt, '2026-11-10T18:00:00.000Z')
     assert.equal(service.imageSource('premiumSkins', '412195', '219'), 'https://cbg-yys.res.netease.com/game_res/hero/219/skin/412195.png')
     for (const heroId of [undefined, '../219', '219?x=1', '999999']) assert.equal(service.imageSource('premiumSkins', '412195', heroId), undefined)
     assert.equal(service.imageSource('premiumSkins', '999999', '219'), undefined)

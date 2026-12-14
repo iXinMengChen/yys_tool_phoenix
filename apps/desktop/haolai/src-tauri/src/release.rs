@@ -8,7 +8,7 @@ pub(crate) fn get_app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
-fn validate_release_url(value: &str, allow_dev_http: bool) -> Result<Url, String> {
+pub(crate) fn validate_release_url(value: &str, allow_dev_http: bool) -> Result<Url, String> {
     if value.len() > 2048 {
         return Err("版本或下载地址过长".to_owned());
     }

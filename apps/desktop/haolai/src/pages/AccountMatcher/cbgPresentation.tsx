@@ -7,11 +7,9 @@ Descriptions.Item = function DescriptionItem({ label, children }: { label: React
 
 /** 搜索结果时间统一按「月-日 时:分」展示，避免不同页面各写一套格式。 */
 export function formatCbgSearchTime(timestamp: number) {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
   }).format(timestamp);
 }
 

@@ -112,7 +112,9 @@ await writeFile(
     'DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/yys_data_phoenix?schema=public',
     '# Server-only login Cookie containing sid; refreshed SID stays in process memory.',
     'CBG_LOGIN_COOKIE=""',
-    '',
+    'DESKTOP_PUBLISH_TOKEN=""',
+    'DESKTOP_RELEASE_DIRECTORY=./data/desktop-releases',
+    'DESKTOP_RELEASE_ORIGIN=https://downloads.example.com',
   ].join('\n'),
 )
 

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { toDatabaseTime } from '../apps/api/src/database/database-time.ts'
 import { PrismaClient } from '../apps/api/src/generated/prisma/client.ts'
 import { parseGameConfigScript } from '../apps/api/src/modules/cbg/cbg-static-payload.ts'
 import { syncOfficialHeroes } from '../apps/api/src/modules/cbg/cbg-catalog-sync.ts'
@@ -57,7 +58,8 @@ async function main() {
       for (const row of heroes) await tx.heroCatalog.upsert({ where: { id: row.id }, create: row, update: row })
       for (const row of relicSuits) await tx.relicSuitCatalog.upsert({ where: { id: row.id }, create: row, update: row })
       const report = await syncOfficialHeroes(tx, config.payload, bundled.heroesById)
-      await tx.cbgGameAutoConfig.upsert({ where: { gameId: 'yys' }, create: config, update: config })
+      const record = { ...config, syncedAt: toDatabaseTime(config.syncedAt) }
+      await tx.cbgGameAutoConfig.upsert({ where: { gameId: 'yys' }, create: record, update: record })
       return report
     }, { timeout: 30_000 })
     console.log(JSON.stringify({

@@ -6,6 +6,8 @@
 - JSON 成功响应统一为 `{ "code": 200, "message": "success", "data": ... }`；图片端点直接返回二进制 `StreamableFile`，不套 JSON 信封。异常响应保留真实 HTTP 状态码并返回 `{ code, message, data: null }`。
 - 5xx 仅公开通用错误，不返回上游原文、Cookie、SID 或数据库连接信息。
 - Swagger UI 默认地址为 `/api/docs`，OpenAPI JSON 为 `/api/docs-json`。
+- PostgreSQL 的 `TIMESTAMP(3)` 业务时间字段存北京时间，不带时区；接口时间格式不变。手写 SQL 比较过期时间时使用 `CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'`。
+- 北京时间迁移会将现有 UTC 字段值统一加 8 小时。上线时先核对旧数据确为 UTC（尤其是历史数据库默认时间），备份并停止旧版 API 和资料导入等写入，再执行 `prisma migrate deploy`，最后启动配套新版 API。不能混跑新旧版本。
 
 ## 短时访问限制
 
@@ -26,6 +28,7 @@ API 仍只监听 `127.0.0.1`，Express 仅信任 loopback 代理。公网反向�
 | --- | --- | --- |
 | `GET` | `/api/health` | `{ status: 'ok' }` |
 | `GET` | `/api/desktop/version` | `DesktopReleaseInfo`：数据库中的最新桌面版本公告 |
+| `POST` | `/api/desktop/releases` | 上传 NSIS 安装包或签名 portable ZIP 并登记版本（需要 `Authorization: Bearer ...`） |
 | `GET` | `/api/cbg/session` | `{ configured: boolean, refreshedAt: string \| null }` |
 | `GET` | `/api/cbg/product` | `CbgProductData`：版本化、递归白名单剪枝的精选原始商品数据 |
 | `POST` | `/api/cbg/product-summary` | `CbgProductSummaryReceipt`：商品文本摘要入库回执，保留三个月 |
@@ -33,7 +36,19 @@ API 仍只监听 `127.0.0.1`，Express 仅信任 loopback 代理。公网反向�
 | `GET` | `/api/cbg/images/*path` | 按语义路径读取原始 PNG/JPEG/GIF/WebP 图片字节（无 JSON 信封） |
 | `GET` | `/api/cbg/collection-images/:kind/:id` | 旧收藏图片路由，兼容历史记录 |
 
-### 桌面版本查询
+### 桌面版本发布与查询
+
+`POST /api/desktop/releases` 使用 `multipart/form-data`，公共字段为 `version`、可选 `notes` 和二进制 `installer`。请求必须带服务端 `Authorization: Bearer <DESKTOP_PUBLISH_TOKEN>`；令牌只配置在发布机或 CI，不放入桌面端。文件上限仍为 16 MiB，支持两条发布路径：
+
+- NSIS：`installer` 的文件名以 `-setup.exe` 结尾，通过 Windows PE 文件头校验。原有发布路径不变，`signature` 不必提供，保存为 `phoenix-${version}-setup.exe`。
+- Portable：`installer` 的文件名以 `.zip` 结尾，首四字节须为 ZIP local-file header `50 4b 03 04`。必须另传文本字段 `signature`，值为 ZIP 原始字节的 Ed25519 签名，以严格的 128 个小写十六进制字符表示（不接受换行、空格或大写）。保存为 `phoenix-${version}-portable.zip`，签名以原样 128 字符 ASCII 文本、无换行保存为同名 `.zip.sig`。
+
+Portable 的公开下载 URL 精确为 `${DESKTOP_RELEASE_ORIGIN}/desktop-downloads/phoenix-${version}-portable.zip`，签名 URL 精确为下载 URL 加 `.sig`。服务端只校验签名十六进制结构和 ZIP magic，不执行解压或密码学验证；桌面端使用内嵌公钥验证 ZIP 原始字节的签名。
+
+服务端在 `DESKTOP_RELEASE_DIRECTORY` 下完成临时写入后，先发布签名旁文件，再发布 ZIP，二者均使用不可覆盖的文件链接；全部成功后才新增 `DesktopRelease`，因此最新版本记录不会先于 ZIP 与签名可见。同一版本数据库记录、安装包或签名已存在时均不覆盖。发布中途或数据库写入失败可能保留已发布文件；不会删掉这些文件，因为数据库失败响应无法证明提交未发生。重试前由运维核对数据库记录和对应文件，确认没有已发布记录后再处理残留文件。
+
+`DESKTOP_RELEASE_ORIGIN` 加 `/desktop-downloads/<文件名>` 形成 HTTPS 下载地址，不根据请求 Host 拼接。由 Nginx 等静态服务将该路径映射到持久化、API 进程可写的发布目录，包含 `.zip.sig`；API 本身不提供文件下载路由。代理上传体积限制需容纳 16 MiB 文件和 multipart 元数据。
+
 
 `GET /api/desktop/version` 无需凭据或参数，实时查询 PostgreSQL 的 `DesktopRelease` 表并按 `publishedAt DESC` 取最新记录；仍使用统一成功响应信封。`data` 为共享包 `@phoenix/types` 公开的 `DesktopReleaseInfo`：
 
@@ -43,11 +58,11 @@ API 仍只监听 `127.0.0.1`，Express 仅信任 loopback 代理。公网反向�
 { configured: true, version: string, downloadUrl: string, notes: string }
 ```
 
-`DesktopRelease` 表的 `version` 为主键，另有 `downloadUrl`、`notes`（默认空字符串）和 `publishedAt`。`downloadUrl` 必须录入真实 HTTPS 小飞机网盘分享链接；API 不下载文件、不提供文件下载接口，也不根据请求 Host 或协议拼接链接。当前暂无正式发布日志，`notes` 留空即可。数据库没有公开写入接口，请通过受控迁移/数据库运维录入版本、真实分享 URL、说明和发布时间；记录变更无需重启即可被查询到，服务不缓存结果。公告仅负责引导用户打开网盘链接，不是 Tauri 自动更新清单，也不代表自动下载安装或签名校验。客户端应按 SemVer 比较当前版本，展示说明时不要作为 HTML 执行。
+`DesktopRelease` 表的 `version` 为主键，另有 `downloadUrl`、`notes`（默认空字符串）和 `publishedAt`。现有 HTTPS 网盘公告保持可用，新上传记录指向静态服务中的安装包或 portable ZIP。GET 契约保持不变，不增加签名字段；portable 签名通过下载 URL 加 `.sig` 获取。记录变更无需重启即可被查询到，服务不缓存结果。客户端应按 SemVer 比较当前版本，展示说明时不要作为 HTML 执行。
 
 迁移已录入 `1.0.0-beta.10` 和用户提供的 [小飞机网盘分享链接](https://share.feijipan.com/s/4b7LXxbh)，`notes` 留空。响应带 `Cache-Control: no-store`。数据库查询失败走统一 5xx，不会伪装成“尚无版本”。
 
-离线定向检查：`node --test apps/api/checks/desktop-version.mjs`；不连接数据库、不读取本机配置、不执行构建。
+离线定向检查：`node --test apps/api/checks/desktop-version.mjs apps/api/checks/desktop-publish.mjs`；不连接数据库、不读取本机配置、不执行构建。发布检查在隔离临时目录验证 NSIS/ZIP、签名格式、双文件先于数据库可见、不覆盖及失败保留文件。
 
 ### 商品摘要上传（RAG 数据收集）
 
@@ -84,6 +99,10 @@ LIMIT 20;
 只有 Web 的 `/cbg/product` 成功取数才会写入；桌面 Tauri 本地取号、本地历史命中均不走此路径，不会写服务器缓存。Web 查询成功但数据库无记录时，检查 API 是否运行包含缓存逻辑的新构建、是否查看了同一个目标库/schema、迁移是否成功，以及 API 日志中的“商品缓存保存失败”。写缓存失败仍会返回商品，因此查询成功不代表已入库。新写入/刷新缓存保留 3 天；已有记录保留原 `expiresAt`，不批量延长。启动时及每小时清理已过期的 `cbg-product-v1` 缓存，不删除旧格式历史。
 
 API 启动时的 `PrismaService` 日志会输出从 PostgreSQL 实际查询得到的数据库名、角色、schema、服务器地址和端口（Unix socket 下地址/端口可能为空），用于核对是否连错实例；不输出连接 URL 或密码。商品缓存读取、保存及过期清理失败会附带经过筛选的 Prisma/PostgreSQL 错误码及固定提示，例如 `42501` 表示权限不足、`P2021` / `42P01` 表示缺表、`28P01` 表示认证失败。静态资料持久化复用相同诊断；不记录原始异常、SQL、商品数据或凭据。更新代码只改进诊断，不自动授予权限或搬迁数据库。
+
+商品缓存最多保留 3 天。写入前按新商品未压缩 JSON 的 UTF-8 字节数预留空间，当前格式的 `accountPayload` 按 `pg_column_size` 统计，排除本次要更新的商品。预计超过 5 GiB 时，按 `cachedAt` 从早到晚淘汰足够数量的 `cbg-product-v1` 缓存。淘汰与保存处在同一事务中，保存失败时一起回滚。缓存命中不改变淘汰顺序。
+
+整张 `AccountSnapshot` 表（含旧记录、索引和 TOAST）的 `pg_total_relation_size` 加预留空间超过 5 GiB 时，即使内容未超预算，也轮换最早的一条当前格式缓存。没有可淘汰记录、单件超过内容预算、锁忙或检查失败时跳过缓存，正常返回商品。PostgreSQL 删除后可能保留空间供复用，5 GiB 是轮换触发值，不能保证物理占用立即下降，也不限制 WAL 或其他表。
 
 ### 商品查询
 

@@ -2096,9 +2096,15 @@ export function AccountMatcherPage() {
                                 backgroundStatus.nextRunAt
                                   ? new Date(
                                       backgroundStatus.nextRunAt,
-                                    ).toLocaleTimeString("zh-CN", {
+                                    ).toLocaleString("en-CA", {
+                                       timeZone: "Asia/Shanghai",
+                                       year: "numeric",
+                                       month: "2-digit",
+                                       day: "2-digit",
                                       hour: "2-digit",
                                       minute: "2-digit",
+                                       second: "2-digit",
+                                       hour12: false,
                                     })
                                   : "安排中"
                               }；本轮找到 ${backgroundStatus.lastFoundCount} 条，新增 ${backgroundStatus.newFoundCount} 条`

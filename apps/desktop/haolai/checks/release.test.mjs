@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { isPortableRelease } from '../src/lib/desktopRelease.ts'
 
 const app = new URL('../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, app), 'utf8')
+
+test('in-app update is offered for the exact portable artifact of this release', () => {
+  const version = '1.2.3-beta.4'
+  const zip = `https://example.com/desktop-downloads/phoenix-${version}-portable.zip`
+  assert.equal(isPortableRelease({ version, downloadUrl: zip }), true)
+  for (const downloadUrl of [zip + '?token=1', zip + '#download', zip + '.sig', zip.replace('beta.4', 'beta.3'), zip.replace('portable.zip', 'setup.exe')]) {
+    assert.equal(isPortableRelease({ version, downloadUrl }), false)
+  }
+})
 
 test('Phoenix has a separate installation and no legacy update channel', () => {
   const source = read('src-tauri/tauri.conf.json')
@@ -24,7 +34,9 @@ test('Phoenix has a separate installation and no legacy update channel', () => {
   assert.match(about, /getDesktopRelease\(releaseEndpoint\)/)
   assert.match(about, /VITE_DESKTOP_VERSION_URL/)
   assert.match(about, /hasUpdate/)
-  assert.match(about, /手动安装/)
+  assert.match(about, /手动下载/)
+  assert.match(about, /openDesktopDownload\(downloadUrl\)/)
+  assert.doesNotMatch(about, /installPortableUpdate\(/)
   const shell = read('src/Workspace/Shell.tsx')
   assert.match(shell, /getDesktopRelease\(releaseEndpoint\)/)
   assert.match(shell, /compareVersions\(release.version, current\) > 0/)

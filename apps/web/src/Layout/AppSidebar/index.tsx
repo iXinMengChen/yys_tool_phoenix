@@ -9,6 +9,11 @@ import { useAccount } from '@/Haolai/context'
 import { navigationGroups, pageTitleByPath } from '@/Layout/navigation'
 import { useNavigation } from '@/Layout/NavigationProvider'
 
+const beijingTime = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+}).format
+
 export default function AppSidebar({ className = '', onNavigate }: { className?: string; onNavigate?: () => void }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -85,7 +90,7 @@ export default function AppSidebar({ className = '', onNavigate }: { className?:
       <div className="sidebar-secondary">
         <details className="text-sm">
           <summary className="flex cursor-pointer list-none items-center gap-2 py-3"><History size={16} aria-hidden="true" /> 最近查询 <span className="ml-auto text-xs text-muted-foreground">{history.length}</span></summary>
-          {history.length ? <ul className="max-h-52 space-y-1 overflow-y-auto">{history.map(item => <li key={item.url}><button className="w-full rounded-md p-2 text-left text-xs hover:bg-primary/10 disabled:opacity-50" disabled={isLoading} onClick={() => { if (pathname === '/') router.push('/yys-cbg-inspector/home'); void restoreHistory(item); onNavigate?.() }} title={`${item.title} · ${new Date(item.at).toLocaleString('zh-CN')} · ${item.hasData ? '从本地恢复' : '旧记录，需重新读取一次'}`}><span className="block truncate">{item.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{new Date(item.at).toLocaleDateString('zh-CN')} · {item.hasData ? '本地数据' : '旧记录 · 需读取一次'}</span></button></li>)}</ul> : <p className="py-2 text-xs text-muted-foreground">读取后保存本地数据，点击即可恢复。</p>}
+          {history.length ? <ul className="max-h-52 space-y-1 overflow-y-auto">{history.map(item => <li key={item.url}><button className="w-full rounded-md p-2 text-left text-xs hover:bg-primary/10 disabled:opacity-50" disabled={isLoading} onClick={() => { if (pathname === '/') router.push('/yys-cbg-inspector/home'); void restoreHistory(item); onNavigate?.() }} title={`${item.title} · ${beijingTime(item.at)} · ${item.hasData ? '从本地恢复' : '旧记录，需重新读取一次'}`}><span className="block truncate">{item.title}</span><span className="mt-1 block text-[11px] text-muted-foreground">{beijingTime(item.at)} · {item.hasData ? '本地数据' : '旧记录 · 需读取一次'}</span></button></li>)}</ul> : <p className="py-2 text-xs text-muted-foreground">读取后保存本地数据，点击即可恢复。</p>}
         </details>
         {historyWarning && <p role="status" className="my-2 text-xs leading-5 text-amber-800 dark:text-amber-300">{historyWarning}</p>}
         <button className="flex min-h-10 w-full items-center gap-2 text-left text-sm disabled:opacity-50" disabled={isUpdating || isCoolingDown} onClick={() => void updateData()}><RefreshCw size={16} className={isUpdating ? 'animate-spin' : ''} aria-hidden="true" />{isUpdating ? '更新中…' : '更新资源'}</button>

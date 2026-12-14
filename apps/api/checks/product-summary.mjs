@@ -12,7 +12,7 @@ function load(name) {
   const mod = new Module(filename)
   mod.paths = createRequire(filename).resolve.paths('@nestjs/common')
   const originalRequire = mod.require.bind(mod)
-  mod.require = id => id === './product-query.dto' ? load('product-query.dto') : originalRequire(id)
+  mod.require = id => id.startsWith('./') || id === '../../database/database-time' ? load(id) : originalRequire(id)
   mod._compile(ts.transpileModule(readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true },
   }).outputText, filename)
@@ -46,7 +46,10 @@ test('upserts deduplicate product identity, extend retention and clamp three cal
     return { id: 'stable-id', ...args.update }
   } } })
   const receipt = await service.upload(input)
+  assert.equal(receipt.uploadedAt, '2026-11-30T06:00:00.000Z')
   assert.equal(receipt.expiresAt, '2027-02-28T06:00:00.000Z')
+  assert.equal(saved.create.uploadedAt.toISOString(), '2026-11-30T14:00:00.000Z')
+  assert.equal(saved.create.expiresAt.toISOString(), '2027-02-28T14:00:00.000Z')
   assert.equal(receipt.source, 'client_upload')
   assert.equal('summary' in receipt, false)
   assert.deepEqual(saved.where, { channel_serverId_orderSn: { channel: 'official', serverId: '1', orderSn: 'ORDER_1' } })
@@ -71,5 +74,5 @@ test('database failure never produces a successful receipt; cleanup only deletes
   await assert.rejects(service.upload(input), failure)
   service.onModuleInit()
   service.onModuleDestroy()
-  assert.deepEqual(deletion, { where: { expiresAt: { lte: new Date() } } })
+  assert.deepEqual(deletion, { where: { expiresAt: { lte: new Date('2026-11-17T08:00:00.000Z') } } })
 })

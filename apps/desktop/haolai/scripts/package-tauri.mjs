@@ -9,6 +9,7 @@ import {
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { createPortableArchive } from '../../../../scripts/desktop-portable-archive.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const releaseRoot = path.join(projectRoot, 'src-tauri', 'target', 'release')
@@ -31,6 +32,7 @@ const pnpmCommand = process.platform === 'win32' ? 'pnpm.exe' : 'pnpm'
 function runTauri(args) {
   const result = spawnSync(pnpmCommand, ['tauri', ...args], {
     cwd: projectRoot,
+    env: process.env,
     shell: process.platform === 'win32',
     stdio: 'inherit',
   })
@@ -104,6 +106,10 @@ async function copyPortable({ productName, version, mainBinaryName }) {
     staticAssetsSource,
     path.join(portableDirectory, 'static-data', 'assets'),
     { recursive: true },
+  )
+  await createPortableArchive(
+    portableDirectory,
+    path.join(outputRoot, 'portable', `${productName}-${version}-portable.zip`),
   )
 }
 

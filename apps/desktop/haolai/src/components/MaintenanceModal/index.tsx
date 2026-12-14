@@ -16,9 +16,9 @@ function formatRemainingTime(remainingMs: number): string {
 
 function formatUpdatedAt(lastRefreshAt: number | null): string {
   if (!lastRefreshAt) return "尚未更新";
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
   }).format(lastRefreshAt);
 }
 
